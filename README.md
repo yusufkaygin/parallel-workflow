@@ -2,40 +2,50 @@
 
 Portable Git worktree slots for local review-first workflows.
 
-This toolkit is designed for a common setup where:
+Turkish guide: [tr.md](./tr.md)
 
-- your primary checkout stays clean and reviewable
-- AI agents or parallel workers edit code in isolated worktree slots
-- changes are promoted back into the primary checkout as regular uncommitted `Changes`
-- you review, test and commit only from the primary checkout
+## What it solves
 
-## What problem it solves
+When multiple AI agents or parallel workers write into the same checkout, local state becomes noisy and integration gets hard to control.
 
-When multiple agents write into the same working tree, files collide, local state gets noisy and it becomes hard to see what should actually ship.
+`slot-workflow` gives you a stricter model:
 
-`slot-workflow` gives you a simple model:
+- `primary checkout`: the main review and test area
+- `slot`: an isolated detached worktree for one task or one agent
 
-- `primary checkout`: your main review and test area
-- `slot`: an isolated detached worktree for one agent or one task
+You integrate changes back into the primary checkout as regular uncommitted `Changes`, then review, test and commit only from the primary checkout.
 
-This keeps the integration step explicit without forcing worker commits into your main history.
+## Core commands
 
-## Core behavior
+Single-repo commands:
 
-- `slot create <name>` creates a detached worktree from the current primary checkout `HEAD`
-- `slot promote <name>` stages everything in the slot, applies it to the primary checkout as normal `Changes`, then cleans the slot
-- `slot sync <name>` resets the slot to the current primary checkout `HEAD`
-- `slot drop <name>` force-removes the slot
+- `slot create <slot> [base-ref]`
+- `slot promote <slot>`
+- `slot sync <slot>`
+- `slot drop <slot>`
+- `slot vscode-sync`
 
-Safety guards:
+Multi-repo commands:
 
-- `promote` fails if the primary checkout is dirty
-- `sync` fails if the primary checkout is dirty
-- `promote` blocks obviously risky paths such as `.env`, `node_modules`, `dist`, `coverage`, `*.log`, `*.patch`
+- `slot promote-pair <slot> <repo-a> <repo-b> [more-repos...]`
+- `slot sync-pair <slot> <repo-a> <repo-b> [more-repos...]`
+- `slot sync-all <repo-a> <repo-b> [more-repos...]`
+
+The multi-repo commands are useful when you keep sibling repositories such as `client` and `server` under the same parent folder.
+
+## Safety model
+
+- `promote` fails if the primary checkout is dirty.
+- `promote-pair` fails if any target primary checkout is dirty.
+- `sync` fails if the slot itself is dirty, so local work is not lost.
+- `sync-pair` and `sync-all` fail if any target slot is dirty.
+- `sync` and the group sync commands warn if the primary checkout is dirty and then sync against `HEAD` only.
+- `promote` blocks risky paths such as `.env`, `node_modules`, `dist`, `coverage`, `*.log`, `*.patch`.
+- `promote` uses a temporary index, so failed preflight checks do not mutate slot staging state.
 
 ## Directory model
 
-By default, if your repo is:
+If your repository is:
 
 ```text
 /c/Users/<you>/projects/api
@@ -47,16 +57,28 @@ slots are created under:
 /c/Users/<you>/projects/worktrees/api/<slot>
 ```
 
-You can override this with:
+For multi-repo use, sibling repositories are assumed to live under the same parent directory:
 
-- `SLOT_REPO_ROOT`
-- `SLOT_WORKTREE_HOME`
+```text
+/c/Users/<you>/projects/client
+/c/Users/<you>/projects/server
+/c/Users/<you>/projects/worktrees/client/w-1
+/c/Users/<you>/projects/worktrees/server/w-1
+```
+
+You can override defaults with environment variables.
 
 ## Requirements
+
+Required:
 
 - Git
 - Bash or Git Bash
 - a Git repository as the target workspace
+
+Optional:
+
+- Node.js for `slot vscode-sync` and `SLOT_VSCODE_AUTO_SYNC=1`
 
 ## Quick start
 
@@ -69,7 +91,7 @@ bash /path/to/slot-workflow/bin/slot sync w-1
 bash /path/to/slot-workflow/bin/slot drop w-1
 ```
 
-If you want a shorter command, add a shell function to your `~/.bashrc`:
+If you want a shorter command, add this to `~/.bashrc`:
 
 ```bash
 slot() {
@@ -77,7 +99,7 @@ slot() {
 }
 ```
 
-Then reload your shell:
+Then reload:
 
 ```bash
 source ~/.bashrc
@@ -94,41 +116,119 @@ slot drop w-1
 
 ## Recommended workflow
 
-1. Keep your primary checkout clean.
-2. Create one slot per task or agent.
+1. Keep the primary checkout clean.
+2. Create one slot per task or per agent.
 3. Let the worker edit only inside that slot.
-4. Promote the slot into the primary checkout.
+4. Promote the slot back into the primary checkout.
 5. Review and test in the primary checkout.
 6. Commit only from the primary checkout.
 7. Sync or drop the slot before reuse.
 
+## Multi-repo workflow
+
+Example repo set:
+
+```text
+client
+server
+```
+
+Promote the same slot into both repositories:
+
+```bash
+slot promote-pair w-1 client server
+```
+
+Sync the same slot across both repositories:
+
+```bash
+slot sync-pair w-1 client server
+```
+
+Sync every detected slot across both repositories:
+
+```bash
+slot sync-all client server
+```
+
+These commands assume sibling repository roots under a shared parent folder. If needed, set `SLOT_GROUP_ROOT`.
+
 ## VS Code integration
 
-A generic VS Code task example is included here:
+Ready-made examples are included:
 
 - [examples/vscode/tasks.json](./examples/vscode/tasks.json)
+- [examples/vscode/settings.json](./examples/vscode/settings.json)
 
-Usage:
+### Tasks
 
-1. Copy it into your target repo at `.vscode/tasks.json`
-2. Replace `__SLOT_BIN__` with the actual Git Bash path to the toolkit entrypoint
+Copy [examples/vscode/tasks.json](./examples/vscode/tasks.json) into your target repo at `.vscode/tasks.json`.
 
-Example replacement:
+Replace `__SLOT_BIN__` with the actual path to the toolkit entrypoint, for example:
 
 ```text
 /c/Users/<you>/software-tools/slot-workflow/bin/slot
 ```
 
-Then in VS Code:
+The example includes:
 
-- run `Tasks: Run Task`
-- choose `Slot`
-- choose the action
-- enter the slot name
+- `Slot: Repo`
+- `Slot: Repo Pair`
+- `Slot: Sync All`
+- `Slot: VS Code Sync`
 
-The example task intentionally does not hardcode your personal paths.
+The single-repo task also enables:
 
-## Example commands
+```text
+SLOT_VSCODE_AUTO_SYNC=1
+```
+
+so `create` and `drop` can refresh `git.scanRepositories` automatically.
+
+### Source Control visibility
+
+If you want:
+
+- Explorer to show only the primary repo
+- Source Control to show the primary repo plus slot repositories
+
+copy [examples/vscode/settings.json](./examples/vscode/settings.json) into `.vscode/settings.json` and replace `__REPO_NAME__`.
+
+Important settings:
+
+- `git.scanRepositories`
+- `git.detectWorktrees`
+- `scm.alwaysShowRepositories`
+- `scm.repositories.selectionMode = "multiple"`
+- `scm.repositories.explorer = false`
+
+You can also generate the scan list from the current repo by running:
+
+```bash
+slot vscode-sync
+```
+
+or automatically after `create` and `drop` by setting:
+
+```bash
+SLOT_VSCODE_AUTO_SYNC=1
+```
+
+## Environment variables
+
+- `SLOT_REPO_ROOT`
+  - override the target repository for single-repo commands
+
+- `SLOT_WORKTREE_HOME`
+  - override the parent folder that stores worktrees
+
+- `SLOT_GROUP_ROOT`
+  - override the parent folder that contains sibling repositories for multi-repo commands
+
+- `SLOT_VSCODE_AUTO_SYNC`
+  - when set to `1`, `true` or `yes`, `create` and `drop` update `.vscode/settings.json`
+
+## Examples
 
 Create from the current `HEAD`:
 
@@ -142,54 +242,58 @@ Create from a specific ref:
 slot create w-2 main
 ```
 
-Promote slot changes into the primary checkout:
+Promote changes into the primary checkout:
 
 ```bash
 slot promote w-1
 ```
 
-Reset a slot to the current primary checkout:
+Sync a clean slot to the primary checkout `HEAD`:
 
 ```bash
 slot sync w-1
 ```
 
-Remove a slot:
+Update `.vscode/settings.json` scan paths:
 
 ```bash
-slot drop w-1
+slot vscode-sync
 ```
 
-## Optional environment variables
-
-Use a different target repository:
+Promote one slot across sibling repos:
 
 ```bash
-SLOT_REPO_ROOT=/c/projects/api slot create w-1
+slot promote-pair w-1 client server
 ```
 
-Use a different slot storage root:
+Sync one slot across sibling repos:
 
 ```bash
-SLOT_WORKTREE_HOME=/c/worktrees slot create w-1
+slot sync-pair w-1 client server
 ```
 
-## Smoke test
+Sync all slots across sibling repos:
 
-A self-contained smoke test is included:
+```bash
+slot sync-all client server
+```
+
+## Tests
+
+Smoke tests are included:
 
 - [tests/smoke.sh](./tests/smoke.sh)
+- `tests/multirepo-smoke.sh`
 
-Run it with:
+Run them with:
 
 ```bash
 bash tests/smoke.sh
+bash tests/multirepo-smoke.sh
 ```
-
-It creates a temporary repo, validates `create/promote/sync/drop`, checks dirty-primary guards and checks forbidden-path guards.
 
 ## Notes
 
-- This toolkit does not change your repository structure by itself.
-- It acts only on the repository where you run it, unless you explicitly set `SLOT_REPO_ROOT`.
-- It is designed to stay isolated from your existing app code and CI setup.
+- The toolkit stays isolated from your app code.
+- It does not require CI integration.
+- It can be used as a minimal single-repo tool or extended into a multi-repo workflow.

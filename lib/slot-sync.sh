@@ -21,7 +21,8 @@ dir="$(slot_dir "$slot")"
 primary_head="$(slot_primary_head)"
 
 slot_require_exists "$slot"
-slot_require_clean_primary
+slot_require_clean_slot "$slot"
+slot_warn_dirty_primary_head_only
 
 git -C "$dir" reset --hard "$primary_head"
 git -C "$dir" clean -fd

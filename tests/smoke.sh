@@ -53,24 +53,26 @@ assert_contains "$status_after_promote" "?? new.txt"
 git -C "$REPO_DIR" restore --staged --worktree app.txt >/dev/null 2>&1 || true
 rm -f "$REPO_DIR/new.txt"
 
-printf "temp\n" > "$SLOT_DIR/temp.txt"
-(
-  cd "$REPO_DIR"
-  SLOT_WORKTREE_HOME="$TEST_ROOT/worktrees" bash "$SLOT_BIN" sync w-1 >/dev/null
-)
-
-[[ ! -e "$SLOT_DIR/temp.txt" ]] || { echo "slot sync failed" >&2; exit 1; }
-
-printf "dirty\n" > "$REPO_DIR/dirty.txt"
+printf "dirty slot\n" > "$SLOT_DIR/temp.txt"
 set +e
-dirty_output="$(
+dirty_slot_output="$(
   cd "$REPO_DIR" &&
   SLOT_WORKTREE_HOME="$TEST_ROOT/worktrees" bash "$SLOT_BIN" sync w-1 2>&1
 )"
-dirty_code=$?
+dirty_slot_code=$?
 set -e
-[[ $dirty_code -ne 0 ]] || { echo "dirty guard failed" >&2; exit 1; }
-assert_contains "$dirty_output" "Primary checkout is dirty"
+[[ $dirty_slot_code -ne 0 ]] || { echo "dirty slot guard failed" >&2; exit 1; }
+assert_contains "$dirty_slot_output" "Slot has local changes"
+rm -f "$SLOT_DIR/temp.txt"
+
+printf "dirty primary\n" > "$REPO_DIR/dirty.txt"
+sync_output="$(
+  cd "$REPO_DIR" &&
+  SLOT_WORKTREE_HOME="$TEST_ROOT/worktrees" bash "$SLOT_BIN" sync w-1 2>&1
+)"
+assert_contains "$sync_output" "Sync will use HEAD only"
+[[ ! -e "$SLOT_DIR/temp.txt" ]] || { echo "slot sync should clean slot" >&2; exit 1; }
+[[ -e "$REPO_DIR/dirty.txt" ]] || { echo "primary changes should remain" >&2; exit 1; }
 rm -f "$REPO_DIR/dirty.txt"
 
 printf "bad\n" > "$SLOT_DIR/bad.patch"

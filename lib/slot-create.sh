@@ -30,5 +30,9 @@ fi
 
 git -C "$root" worktree add --detach "$dir" "$base_ref"
 
+if slot_should_auto_sync_vscode; then
+  slot_sync_vscode_scan_repositories
+fi
+
 printf "Created detached slot.\nrepo: %s\nslot: %s\npath: %s\nbase: %s\n" \
   "$root" "$slot" "$dir" "$base_ref"

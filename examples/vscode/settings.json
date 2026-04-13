@@ -1,0 +1,13 @@
+{
+  "git.scanRepositories": [
+    "../worktrees/__REPO_NAME__/w-1",
+    "../worktrees/__REPO_NAME__/w-2",
+    "../worktrees/__REPO_NAME__/w-3"
+  ],
+  "git.detectWorktrees": true,
+  "git.detectWorktreesLimit": 20,
+  "scm.alwaysShowRepositories": true,
+  "scm.repositories.selectionMode": "multiple",
+  "scm.repositories.explorer": false,
+  "scm.repositories.visible": 20
+}

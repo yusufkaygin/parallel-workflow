@@ -2,21 +2,56 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Slot",
+      "label": "Slot: Repo",
       "type": "shell",
       "command": "C:\\Program Files\\Git\\bin\\bash.exe",
       "args": [
         "-lc",
-        "bash \"__SLOT_BIN__\" ${input:slotAction} ${input:slotName}"
+        "bash \"__SLOT_BIN__\" ${input:slotRepoAction} ${input:slotName}"
+      ],
+      "options": {
+        "env": {
+          "SLOT_VSCODE_AUTO_SYNC": "1"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Slot: Repo Pair",
+      "type": "shell",
+      "command": "C:\\Program Files\\Git\\bin\\bash.exe",
+      "args": [
+        "-lc",
+        "bash \"__SLOT_BIN__\" ${input:slotPairAction} ${input:slotName} ${input:slotRepos}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Slot: Sync All",
+      "type": "shell",
+      "command": "C:\\Program Files\\Git\\bin\\bash.exe",
+      "args": [
+        "-lc",
+        "bash \"__SLOT_BIN__\" sync-all ${input:slotRepos}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Slot: VS Code Sync",
+      "type": "shell",
+      "command": "C:\\Program Files\\Git\\bin\\bash.exe",
+      "args": [
+        "-lc",
+        "bash \"__SLOT_BIN__\" vscode-sync"
       ],
       "problemMatcher": []
     }
   ],
   "inputs": [
     {
-      "id": "slotAction",
+      "id": "slotRepoAction",
       "type": "pickString",
-      "description": "Slot action",
+      "description": "Single-repo slot action",
       "options": [
         "create",
         "promote",
@@ -26,10 +61,26 @@
       "default": "promote"
     },
     {
+      "id": "slotPairAction",
+      "type": "pickString",
+      "description": "Multi-repo slot action",
+      "options": [
+        "promote-pair",
+        "sync-pair"
+      ],
+      "default": "sync-pair"
+    },
+    {
       "id": "slotName",
       "type": "promptString",
       "description": "Slot name",
       "default": "w-1"
+    },
+    {
+      "id": "slotRepos",
+      "type": "promptString",
+      "description": "Sibling repo names separated by spaces",
+      "default": "client server"
     }
   ]
 }

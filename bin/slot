@@ -13,19 +13,33 @@ Usage:
 Commands:
   create <slot> [base-ref]   Create a detached worktree slot from the primary checkout
   promote <slot>             Move slot changes into the primary checkout as regular Changes
+  promote-pair <slot> <repo-a> <repo-b> [more-repos...]
+                             Move the same slot changes for multiple sibling repos
   sync <slot>                Reset a slot to the current primary checkout HEAD
+  sync-pair <slot> <repo-a> <repo-b> [more-repos...]
+                             Reset the same slot for multiple sibling repos
+  sync-all <repo-a> <repo-b> [more-repos...]
+                             Reset all slots for multiple sibling repos
   drop <slot>                Remove a slot
+  vscode-sync                Update .vscode/settings.json scanRepositories for this repo
   help                       Show this help
 
 Environment:
   SLOT_REPO_ROOT      Optional override for the target repository
   SLOT_WORKTREE_HOME  Optional override for the parent directory that stores worktrees
+  SLOT_GROUP_ROOT     Optional override for the parent directory that contains sibling repos
+  SLOT_VSCODE_AUTO_SYNC
+                      Optional flag. If set to 1/true/yes, create/drop auto-update VS Code scanRepositories.
 
 Examples:
   slot create w-1
   slot promote w-1
+  slot promote-pair w-1 client server
   slot sync w-1
+  slot sync-pair w-1 client server
+  slot sync-all client server
   slot drop w-1
+  slot vscode-sync
   SLOT_REPO_ROOT=/c/projects/api slot create w-2
 EOF
 }
@@ -46,11 +60,23 @@ case "$command_name" in
   promote)
     exec bash "$SLOT_LIB_DIR/slot-promote.sh" "$@"
     ;;
+  promote-pair)
+    exec bash "$SLOT_LIB_DIR/slot-promote-pair.sh" "$@"
+    ;;
   sync)
     exec bash "$SLOT_LIB_DIR/slot-sync.sh" "$@"
     ;;
+  sync-pair)
+    exec bash "$SLOT_LIB_DIR/slot-sync-pair.sh" "$@"
+    ;;
+  sync-all)
+    exec bash "$SLOT_LIB_DIR/slot-sync-all.sh" "$@"
+    ;;
   drop)
     exec bash "$SLOT_LIB_DIR/slot-drop.sh" "$@"
+    ;;
+  vscode-sync)
+    exec bash "$SLOT_LIB_DIR/slot-vscode-sync.sh" "$@"
     ;;
   help|-h|--help)
     slot_usage
